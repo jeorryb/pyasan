@@ -125,6 +125,8 @@ jobs:
             sys.exit(1)
         expires_at = vdata.get("expires_at", 0)
         expiry = datetime.fromtimestamp(expires_at).strftime("%Y-%m-%d") if expires_at else "never"
+        data_access_at = vdata.get("data_access_expires_at", 0)
+        data_access = datetime.fromtimestamp(data_access_at).strftime("%Y-%m-%d") if data_access_at else "never"
         logger.info(f"✅ Token verified ({vdata.get('type')}, expires: {expiry})")
 
         # Get repo public key
@@ -158,4 +160,5 @@ jobs:
         up_r.raise_for_status()
         logger.info("🎉 INSTAGRAM_ACCESS_TOKEN secret updated successfully!")
         logger.info(f"⏰ Token expires: {expiry}")
+        logger.info(f"⏰ Data access expires: {data_access} — re-run this workflow before then")
         EOF

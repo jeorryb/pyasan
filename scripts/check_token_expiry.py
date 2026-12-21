@@ -2,7 +2,8 @@
 """
 Instagram Token Expiry Checker
 
-Exits non-zero if the token is expired or has fewer than WARNING_DAYS remaining.
+Exits non-zero only if the token is expired or invalid; warns when WARNING_DAYS or
+fewer remain. The renewal workflow is what fails (and notifies) ahead of expiry.
 Used as a pre-flight check in the daily APOD workflow.
 """
 
@@ -11,7 +12,7 @@ import sys
 import requests
 from datetime import datetime
 
-WARNING_DAYS = 7  # Warn (and fail the job) when this many days remain
+WARNING_DAYS = 7  # Warn when this many days or fewer remain
 
 
 def check_token(access_token: str) -> tuple:
@@ -77,10 +78,8 @@ def main():
     print(f"✅ Token valid — {days} days remaining (expires {expiry_date})")
 
     if days <= WARNING_DAYS:
-        print(f"::warning::⚠️  Token expires in {days} day(s) — renewal should trigger today")
-        print(f"::warning::If renewal keeps failing, bootstrap manually: {bootstrap_url}")
-        # Still exit non-zero so the daily job fails and sends a notification
-        sys.exit(1)
+        print(f"::warning::⚠️  Token expires in {days} day(s)")
+        print(f"::warning::If the renewal workflow is failing, bootstrap a new token: {bootstrap_url}")
 
 
 if __name__ == "__main__":

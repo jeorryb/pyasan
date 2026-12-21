@@ -30,6 +30,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+# Fail the job (sending a notification) when data access ends within this many days
+DATA_ACCESS_WARNING_DAYS = 7
+
 
 def check_token_expiry(access_token: str) -> dict:
     """Check when the current token expires."""
@@ -56,11 +59,13 @@ def check_token_expiry(access_token: str) -> dict:
             return {"needs_renewal": False, "already_expired": True}
 
         expires_at = data.get("expires_at")
+        data_access_expires_at = data.get("data_access_expires_at")
 
         if expires_at == 0:
             # Page tokens derived from a long-lived user token never expire
             logger.info("🔍 Token never expires (page token) — no renewal needed")
-            return {"needs_renewal": False, "already_expired": False, "never_expires": True}
+            return {"needs_renewal": False, "already_expired": False, "never_expires": True,
+                    "data_access_expires_at": data_access_expires_at}
 
         if expires_at:
             expiry_date = datetime.fromtimestamp(expires_at)
@@ -75,6 +80,7 @@ def check_token_expiry(access_token: str) -> dict:
                 "days_remaining": days_remaining,
                 "needs_renewal": days_remaining <= 30,  # Renew if 30 days or less
                 "already_expired": False,
+                "data_access_expires_at": data_access_expires_at,
             }
         else:
             logger.error("❌ Could not determine token expiry")
@@ -83,6 +89,31 @@ def check_token_expiry(access_token: str) -> dict:
     except Exception as e:
         logger.error(f"❌ Error checking token expiry: {e}")
         return {"needs_renewal": True}  # Assume needs renewal on error
+
+
+def require_data_access(token_info: dict) -> None:
+    """Exit non-zero if the token's data access has ended or is about to.
+
+    Meta ends data access about 90 days after the user last authorized the app,
+    even for page tokens that never expire. Only the user can extend it.
+    """
+    deadline = token_info.get("data_access_expires_at")
+    if not deadline:
+        return
+
+    expiry_date = datetime.fromtimestamp(deadline)
+    days_remaining = (expiry_date - datetime.now()).days
+    logger.info(f"⏰ Data access expires: {expiry_date} ({days_remaining} days remaining)")
+
+    if days_remaining > DATA_ACCESS_WARNING_DAYS:
+        return
+
+    repo = os.getenv("GITHUB_REPOSITORY", "your-repo")
+    print(f"::error::Instagram token re-bootstrap needed: data access expires {expiry_date}")
+    print("::error::This cannot be renewed automatically. Paste a fresh short-lived token from")
+    print("::error::  https://developers.facebook.com/tools/explorer/ into")
+    print(f"::error::  https://github.com/{repo}/actions/workflows/bootstrap-instagram-token.yml")
+    sys.exit(1)
 
 
 def renew_access_token(app_id: str, app_secret: str, current_token: str) -> str:
@@ -321,11 +352,13 @@ def main():
 
     if token_info.get("never_expires"):
         logger.info("✅ Token is a non-expiring page token - no renewal needed")
+        require_data_access(token_info)
         return
 
     if not token_info.get("needs_renewal", False):
         days_remaining = token_info.get("days_remaining", 0)
         logger.info(f"✅ Token is still valid for {days_remaining} days - no renewal needed")
+        require_data_access(token_info)
         return
 
     # Renew the token
@@ -343,6 +376,7 @@ def main():
                 sys.exit(1)
 
             logger.info("🎉 Token renewal completed successfully!")
+            require_data_access(new_token_info)
         else:
             logger.error("❌ New token verification failed")
             sys.exit(1)
