@@ -1,12 +1,12 @@
 Last Successful Instagram Post
 ================================
-Date: 2026-12-21 21:13:45 UTC
-Workflow Run: 491
-Run ID: 50900416056
+Date: 2026-12-22 18:55:35 UTC
+Workflow Run: 492
+Run ID: 51141965097
 Repository: jeorryb/pyasan
-Triggered by: workflow_dispatch
+Triggered by: schedule
 
 This file is automatically updated by the daily Instagram posting workflow.
 It helps keep the repository active and prevents workflow auto-disabling.
 
-View this run: https://github.com/jeorryb/pyasan/actions/runs/50900416056
+View this run: https://github.com/jeorryb/pyasan/actions/runs/51141965097
